@@ -45,7 +45,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.ServiceBus.Message" Version="11.0.3286" />
+        <PackageReference Include="Soenneker.ServiceBus.Message" Version="11.0.3287" />
         <PackageReference Include="Soenneker.ServiceBus.Sender" Version="11.0.2643" />
         <PackageReference Include="Soenneker.Utils.BackgroundQueue" Version="11.0.2570" />
     </ItemGroup>
