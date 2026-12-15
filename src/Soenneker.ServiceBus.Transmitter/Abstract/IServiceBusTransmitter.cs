@@ -18,6 +18,8 @@ public interface IServiceBusTransmitter
     /// <param name="useQueue">Whether to enqueue the Azure send for background execution instead of attempting it before returning.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>A task that completes when queued work has been accepted or the foreground send attempt has finished. Foreground failures and cancellation propagate to the caller; background failures are observed by the background queue.</returns>
+    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     ValueTask SendMessage<T>(T msgModel, bool useQueue = true, CancellationToken cancellationToken = default) where T : Messages.Base.Message;
 
     /// <summary>
@@ -27,6 +29,8 @@ public interface IServiceBusTransmitter
     /// <param name="msg">Msg for the internal send message operation.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>A task that completes when the internal send message operation is complete.</returns>
+    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     ValueTask InternalSendMessage<TMsg>(TMsg msg, CancellationToken cancellationToken = default) where TMsg : Messages.Base.Message;
 
     /// <summary>
@@ -37,6 +41,8 @@ public interface IServiceBusTransmitter
     /// <param name="useQueue">Whether to enqueue the Azure sends for background execution instead of attempting them before returning.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>A task that completes when queued work has been accepted or the foreground batch attempt has finished. Foreground failures and cancellation propagate to the caller; background failures are observed by the background queue.</returns>
+    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     ValueTask SendMessages<T>(IList<T> msgModels, bool useQueue = true, CancellationToken cancellationToken = default) where T : Messages.Base.Message;
 
     /// <summary>
@@ -46,5 +52,7 @@ public interface IServiceBusTransmitter
     /// <param name="msgModels">msg Models to process.</param>
     /// <param name="cancellationToken">Token used to cancel the operation.</param>
     /// <returns>A task that completes when the internal send messages operation is complete.</returns>
+    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
+    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     ValueTask InternalSendMessages<T>(IList<T> msgModels, CancellationToken cancellationToken = default) where T : Messages.Base.Message;
 }
