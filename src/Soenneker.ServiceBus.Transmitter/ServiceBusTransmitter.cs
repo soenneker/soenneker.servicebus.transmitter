@@ -41,8 +41,6 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         _transmitterLogging = config.GetValue<bool>("Azure:ServiceBus:TransmitterLogging");
     }
 
-    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     public ValueTask SendMessage<TMessage>(TMessage message, bool useQueue = true, CancellationToken cancellationToken = default)
         where TMessage : Messages.Base.Message
     {
@@ -66,8 +64,6 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
             static (state, token) => state.Self.SendSingle(state.Queue, state.TypeName, state.Message, token), cancellationToken);
     }
 
-    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     public ValueTask InternalSendMessage<TMessage>(TMessage message, CancellationToken cancellationToken = default)
         where TMessage : Messages.Base.Message
     {
@@ -113,8 +109,6 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         }
     }
 
-    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     public ValueTask SendMessages<TMessage>(IList<TMessage> messages, bool useQueue = true, CancellationToken cancellationToken = default)
         where TMessage : Messages.Base.Message
     {
@@ -154,8 +148,6 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         return _backgroundQueue.QueueValueTask(work, static (state, token) => state.Self.SendQueuedBatch(state, token), cancellationToken);
     }
 
-    [System.Diagnostics.CodeAnalysis.RequiresDynamicCode("Message serialization depends on runtime message types and their members.")]
-    [System.Diagnostics.CodeAnalysis.RequiresUnreferencedCode("Message serialization depends on runtime message types and their members.")]
     public async ValueTask InternalSendMessages<TMessage>(IList<TMessage> messages, CancellationToken cancellationToken = default)
         where TMessage : Messages.Base.Message
     {
