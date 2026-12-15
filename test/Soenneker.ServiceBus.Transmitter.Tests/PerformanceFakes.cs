@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text.Json.Serialization;
 using System.Threading;
@@ -90,9 +91,16 @@ public sealed class CountingBuilder(IServiceBusMessageUtil inner) : IServiceBusM
 {
     public int Calls;
     public bool RejectAll;
+    public int ContextCalls;
     public ServiceBusMessage? BuildMessage<T>(T message, string type, JsonSerializerContext jsonContext) where T : Soenneker.Messages.Base.Message
-        => BuildMessage(message, type);
+    {
+        Calls++;
+        ContextCalls++;
+        return inner.BuildMessage(message, type, jsonContext);
+    }
 
+    [RequiresUnreferencedCode("Delegates to the reflection-based message builder.")]
+    [RequiresDynamicCode("Delegates to the reflection-based message builder.")]
     public ServiceBusMessage? BuildMessage<T>(T message, string type) where T : Soenneker.Messages.Base.Message
     {
         Calls++;

@@ -12,6 +12,36 @@ public class TransmitterRegressionTests
     {
         if (!condition) throw new InvalidOperationException(message);
     }
+
+    [Test]
+    [Arguments(true, 1)]
+    [Arguments(false, 1)]
+    [Arguments(true, 3)]
+    [Arguments(false, 3)]
+    public async Task GeneratedMetadataIsUsedForEveryBatchSize(bool queued, int size, CancellationToken cancellationToken)
+    {
+        var f = new Fixture();
+        Soenneker.ServiceBus.Transmitter.Abstract.IServiceBusTransmitter transmitter = f.Transmitter;
+        Soenneker.Messages.Base.Message[] messages = Enumerable.Range(0, size).Select(i => Payload.Create(i.ToString())).ToArray();
+        await transmitter.SendMessages(messages, TestJsonContext.Default, queued, cancellationToken);
+        Check(f.Builder.ContextCalls == size && f.Builder.Calls == size, "All concrete messages must use generated metadata exactly once");
+        if (queued) await f.DrainOne();
+        Check(f.Sender.Sent.Count == size, "Missing messages");
+        for (int i = 0; i < size; i++)
+            Check(f.Sender.Sent[i].Body.ToString().Contains($"\"content\":\"{i}\""), "Runtime payload lost");
+    }
+
+    [Test]
+    public async Task GeneratedMetadataPreservesQueuedSnapshot(CancellationToken cancellationToken)
+    {
+        var f = new Fixture();
+        var message = Payload.Create("before");
+        await f.Transmitter.SendMessage(message, TestJsonContext.Default, cancellationToken: cancellationToken);
+        message.Content = "after";
+        await f.DrainOne();
+        Check(f.Builder.ContextCalls == 1 && f.Sender.Sent.Single().Body.ToString().Contains("\"content\":\"before\""), "Queued body changed");
+    }
+
     [Test]
     [Arguments(false)]
     [Arguments(true)]

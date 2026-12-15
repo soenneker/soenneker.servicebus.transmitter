@@ -11,6 +11,8 @@ using Soenneker.ServiceBus.Transmitter.Dtos;
 using Soenneker.Utils.BackgroundQueue.Abstract;
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -41,7 +43,17 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         _transmitterLogging = config.GetValue<bool>("Azure:ServiceBus:TransmitterLogging");
     }
 
+    [RequiresUnreferencedCode("Message serialization uses reflection. Use the overload accepting a generated JsonSerializerContext.")]
+    [RequiresDynamicCode("Message serialization may require runtime code generation. Use the overload accepting a generated JsonSerializerContext.")]
     public ValueTask SendMessage<TMessage>(TMessage message, bool useQueue = true, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => SendMessageCore(message, useQueue, MessageBuilder<TMessage>.Reflection, cancellationToken);
+
+    public ValueTask SendMessage<TMessage>(TMessage message, JsonSerializerContext jsonContext, bool useQueue = true, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => SendMessageCore(message, useQueue, new MessageBuilder<TMessage>(jsonContext), cancellationToken);
+
+    private ValueTask SendMessageCore<TMessage>(TMessage message, bool useQueue, MessageBuilder<TMessage> builder, CancellationToken cancellationToken)
         where TMessage : Messages.Base.Message
     {
         if (!_enabled)
@@ -51,10 +63,10 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         }
 
         if (!useQueue)
-            return InternalSendMessage(message, cancellationToken);
+            return InternalSendMessageCore(message, builder, cancellationToken);
 
         cancellationToken.ThrowIfCancellationRequested();
-        ServiceBusMessage? built = _serviceBusMessageUtil.BuildMessage(message, message.Type);
+        ServiceBusMessage? built = builder.Build(_serviceBusMessageUtil, message);
         if (built is null)
             throw new InvalidOperationException("Service Bus message serialization failed.");
 
@@ -64,7 +76,17 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
             static (state, token) => state.Self.SendSingle(state.Queue, state.TypeName, state.Message, token), cancellationToken);
     }
 
+    [RequiresUnreferencedCode("Message serialization uses reflection. Use the overload accepting a generated JsonSerializerContext.")]
+    [RequiresDynamicCode("Message serialization may require runtime code generation. Use the overload accepting a generated JsonSerializerContext.")]
     public ValueTask InternalSendMessage<TMessage>(TMessage message, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => InternalSendMessageCore(message, MessageBuilder<TMessage>.Reflection, cancellationToken);
+
+    public ValueTask InternalSendMessage<TMessage>(TMessage message, JsonSerializerContext jsonContext, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => InternalSendMessageCore(message, new MessageBuilder<TMessage>(jsonContext), cancellationToken);
+
+    private ValueTask InternalSendMessageCore<TMessage>(TMessage message, MessageBuilder<TMessage> builder, CancellationToken cancellationToken)
         where TMessage : Messages.Base.Message
     {
         if (!_enabled)
@@ -73,7 +95,7 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            ServiceBusMessage? built = _serviceBusMessageUtil.BuildMessage(message, message.Type);
+            ServiceBusMessage? built = builder.Build(_serviceBusMessageUtil, message);
             if (built is null) throw new InvalidOperationException("Service Bus message serialization failed.");
             return SendSingle(message.Queue, message.Type, built, cancellationToken);
         }
@@ -109,7 +131,17 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         }
     }
 
+    [RequiresUnreferencedCode("Message serialization uses reflection. Use the overload accepting a generated JsonSerializerContext.")]
+    [RequiresDynamicCode("Message serialization may require runtime code generation. Use the overload accepting a generated JsonSerializerContext.")]
     public ValueTask SendMessages<TMessage>(IList<TMessage> messages, bool useQueue = true, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => SendMessagesCore(messages, useQueue, MessageBuilder<TMessage>.Reflection, cancellationToken);
+
+    public ValueTask SendMessages<TMessage>(IList<TMessage> messages, JsonSerializerContext jsonContext, bool useQueue = true, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => SendMessagesCore(messages, useQueue, new MessageBuilder<TMessage>(jsonContext), cancellationToken);
+
+    private ValueTask SendMessagesCore<TMessage>(IList<TMessage> messages, bool useQueue, MessageBuilder<TMessage> builder, CancellationToken cancellationToken)
         where TMessage : Messages.Base.Message
     {
         if (!_enabled)
@@ -119,13 +151,13 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         }
 
         if (!useQueue)
-            return InternalSendMessages(messages, cancellationToken);
+            return InternalSendMessagesCore(messages, builder, cancellationToken);
         if (messages is null || messages.Count == 0)
             return ValueTask.CompletedTask;
 
         cancellationToken.ThrowIfCancellationRequested();
         if (messages.Count == 1)
-            return SendMessage(messages[0], true, cancellationToken);
+            return SendMessageCore(messages[0], true, builder, cancellationToken);
         if (!ValidateQueues(messages, out string queue))
             return ValueTask.CompletedTask;
 
@@ -135,7 +167,7 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         {
             cancellationToken.ThrowIfCancellationRequested();
             TMessage message = messages[i];
-            ServiceBusMessage? transport = _serviceBusMessageUtil.BuildMessage(message, message.Type);
+            ServiceBusMessage? transport = builder.Build(_serviceBusMessageUtil, message);
             if (transport is not null)
                 built[count++] = transport;
         }
@@ -148,7 +180,17 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         return _backgroundQueue.QueueValueTask(work, static (state, token) => state.Self.SendQueuedBatch(state, token), cancellationToken);
     }
 
-    public async ValueTask InternalSendMessages<TMessage>(IList<TMessage> messages, CancellationToken cancellationToken = default)
+    [RequiresUnreferencedCode("Message serialization uses reflection. Use the overload accepting a generated JsonSerializerContext.")]
+    [RequiresDynamicCode("Message serialization may require runtime code generation. Use the overload accepting a generated JsonSerializerContext.")]
+    public ValueTask InternalSendMessages<TMessage>(IList<TMessage> messages, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => InternalSendMessagesCore(messages, MessageBuilder<TMessage>.Reflection, cancellationToken);
+
+    public ValueTask InternalSendMessages<TMessage>(IList<TMessage> messages, JsonSerializerContext jsonContext, CancellationToken cancellationToken = default)
+        where TMessage : Messages.Base.Message
+        => InternalSendMessagesCore(messages, new MessageBuilder<TMessage>(jsonContext), cancellationToken);
+
+    private async ValueTask InternalSendMessagesCore<TMessage>(IList<TMessage> messages, MessageBuilder<TMessage> builder, CancellationToken cancellationToken)
         where TMessage : Messages.Base.Message
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -156,7 +198,7 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         if (messages is null || messages.Count == 0) return;
         if (messages.Count == 1)
         {
-            await InternalSendMessage(messages[0], cancellationToken).NoSync();
+            await InternalSendMessageCore(messages[0], builder, cancellationToken).NoSync();
             return;
         }
         if (!ValidateQueues(messages, out string queue))
@@ -172,7 +214,7 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 TMessage message = messages[i];
-                ServiceBusMessage? built = _serviceBusMessageUtil.BuildMessage(message, message.Type);
+                ServiceBusMessage? built = builder.Build(_serviceBusMessageUtil, message);
                 if (built is null)
                     continue;
 
