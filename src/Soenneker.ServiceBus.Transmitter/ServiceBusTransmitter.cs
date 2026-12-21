@@ -162,6 +162,7 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
             return ValueTask.CompletedTask;
 
         int capacity = messages.Count;
+        ServiceBusMessage? first = null;
         ServiceBusMessage[]? built = null;
         int count = 0;
         for (int i = 0; i < capacity; i++)
@@ -172,15 +173,33 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
             if (transport is null)
                 continue;
 
-            built ??= new ServiceBusMessage[capacity - i];
+            if (first is null)
+            {
+                first = transport;
+                continue;
+            }
+
+            if (built is null)
+            {
+                built = new ServiceBusMessage[capacity - i + 1];
+                built[count++] = first;
+            }
             built[count++] = transport;
         }
 
-        if (built is null)
+        if (first is null)
             return ValueTask.CompletedTask;
 
         Type runtimeType = messages[0].GetType();
-        var work = new QueuedBatch(this, queue, runtimeType.FullName ?? runtimeType.Name, built, count);
+        string typeName = runtimeType.FullName ?? runtimeType.Name;
+        if (built is null)
+        {
+            var single = new QueuedSingle(this, queue, typeName, first);
+            return _backgroundQueue.QueueValueTask(single,
+                static (state, token) => state.Self.SendSingle(state.Queue, state.TypeName, state.Message, token), cancellationToken);
+        }
+
+        var work = new QueuedBatch(this, queue, typeName, built, count);
         return _backgroundQueue.QueueValueTask(work, static (state, token) => state.Self.SendQueuedBatch(state, token), cancellationToken);
     }
 
@@ -275,12 +294,6 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
 
     private async ValueTask SendQueuedBatch(QueuedBatch work, CancellationToken cancellationToken)
     {
-        if (work.Count == 1)
-        {
-            await SendSingle(work.Queue, work.TypeName, work.Messages[0], cancellationToken).NoSync();
-            return;
-        }
-
         using IDisposable? scope = _sendScope(_logger, work.Queue, work.TypeName);
         ServiceBusMessageBatch? batch = null;
         try
