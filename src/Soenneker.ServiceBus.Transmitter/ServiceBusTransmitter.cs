@@ -161,18 +161,22 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
         if (!ValidateQueues(messages, out string queue))
             return ValueTask.CompletedTask;
 
-        var built = new ServiceBusMessage[messages.Count];
+        int capacity = messages.Count;
+        ServiceBusMessage[]? built = null;
         int count = 0;
-        for (int i = 0; i < messages.Count; i++)
+        for (int i = 0; i < capacity; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
             TMessage message = messages[i];
             ServiceBusMessage? transport = builder.Build(_serviceBusMessageUtil, message);
-            if (transport is not null)
-                built[count++] = transport;
+            if (transport is null)
+                continue;
+
+            built ??= new ServiceBusMessage[capacity - i];
+            built[count++] = transport;
         }
 
-        if (count == 0)
+        if (built is null)
             return ValueTask.CompletedTask;
 
         Type runtimeType = messages[0].GetType();
@@ -355,7 +359,7 @@ public sealed class ServiceBusTransmitter : IServiceBusTransmitter
     private bool ValidateQueues<TMessage>(IList<TMessage> messages, out string queue) where TMessage : Messages.Base.Message
     {
         queue = messages[0].Queue;
-        for (int i = 1; i < messages.Count; i++)
+        for (int i = 1, count = messages.Count; i < count; i++)
         {
             if (messages[i].Queue == queue)
                 continue;
